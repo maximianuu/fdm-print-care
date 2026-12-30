@@ -39,6 +39,8 @@ Ask every time, and name: file, time, grams, material, nozzle and bed temperatur
 - You have a scheduler: run it with `--once` every few minutes and act on the exit code (0 nothing seen, 10 suspicious, 20 cannot see). On 10, look at the frame yourself, then ask the user.
 - You do not: start it with `--telegram`. It sends the picture, waits for "pause" or "keep going", and runs `--pause-cmd` only after "pause".
 
+First time with Telegram: read `references/telegram.md` and guide the user through it. The user creates the bot and puts the token into the environment; never ask for the token in chat.
+
 It needs one command that saves a camera picture (`--frame-cmd`). Ask the user how their camera can be read; do not weaken the printer's security to get a picture. `--judge-cmd` connects any AI model that can look at a frame.
 
 Rules behind it:

@@ -32,6 +32,16 @@ python skills/fdm-print-care/scripts/watch.py \
 
 `--filament` is the colour of the loaded filament (R,G,B). Use a Telegram bot made only for this. Add `--pause-cmd "..."` if your printer can be paused from a command; it runs only after you answer "pause".
 
+### Telegram in five steps
+
+1. In Telegram, open **@BotFather**, send `/newbot` and choose a name. It gives you a token.
+2. `export TELEGRAM_BOT_TOKEN='your token'`. Treat it like a password.
+3. Open your new bot and send it any message.
+4. `python skills/fdm-print-care/scripts/watch.py --telegram-setup` prints your `TELEGRAM_CHAT_ID`. Export it too.
+5. Add `--test-message` to the watch command. One camera picture should arrive.
+
+Camera commands for a webcam, a network camera or a screen window are in [telegram.md](skills/fdm-print-care/references/telegram.md).
+
 ## Limits
 
 - `watch.py` was tested with a fake camera and a fake chat. The idea behind it ran on a real print in the author's own setup, but this script has not paused a real printer yet.

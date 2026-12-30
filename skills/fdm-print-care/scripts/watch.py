@@ -16,6 +16,13 @@ from PIL import Image
 from warp_gap import warp_gap
 
 PAUSE, KEEP = ("pause", "duraklat", "durdur"), ("keep going", "keep", "continue", "devam etsin", "devam", "durdurma")
+TR = {"A corner looks lifted ({gap} px gap).": "Köşe kalkmış görünüyor ({gap} piksellik aralık).", "This looks like loose filament instead of layers.": "Filament katman yerine yumak olmuş görünüyor.", "The part may have come off the bed.": "Parça tabladan kopmuş olabilir.", "Something looks wrong.": "Bir sorun var gibi görünüyor.",
+      ' Shall I pause? Answer "pause" or "keep going". No answer means I do nothing.': ' Duraklatayım mı? "duraklat" ya da "devam etsin" yazın. Yanıt gelmezse bir şey yapmam.', "OK, the print goes on. I will not ask about this again during this print.": "Tamam, baskı sürüyor. Bu baskıda aynı şeyi yeniden sormam.",
+      "I cannot pause this printer. Please pause it at the printer now.": "Bu yazıcıyı ben duraklatamıyorum. Lütfen şimdi yazıcıdan duraklatın.", "The pause command ran. Please check that the printer has stopped. The print is not cancelled.": "Duraklatma komutu çalıştı. Yazıcının durduğunu kontrol edin. Baskı iptal edilmedi.",
+      "Pausing FAILED: %s. Please pause it at the printer now.": "Duraklatma BAŞARISIZ: %s. Lütfen şimdi yazıcıdan duraklatın.", 'Please answer "pause" or "keep going".': 'Lütfen "duraklat" ya da "devam etsin" yazın.', "I cannot see the print (%s). Please check it yourself.": "Baskıyı göremiyorum (%s). Lütfen kendiniz bakın.",
+      "Watching the print. I will write if something looks wrong.": "Baskıyı izliyorum. Sorun görürsem yazarım.", "Test message. Telegram works.": "Deneme mesajı. Telegram çalışıyor."}
+LANG = "en"
+def L(s): return TR[s] if LANG == "tr" else s
 TEXT = {"corner": "A corner looks lifted ({gap} px gap).", "spaghetti": "This looks like loose filament instead of layers.", "detached": "The part may have come off the bed.", "other": "Something looks wrong."}
 
 
@@ -42,6 +49,12 @@ class Telegram:
         if not photo: return s.call("sendMessage", urllib.parse.urlencode({"chat_id": s.chat, "text": text}).encode())
         b = uuid.uuid4().hex; body = "".join('--%s\r\nContent-Disposition: form-data; name="%s"\r\n\r\n%s\r\n' % (b, k, v) for k, v in (("chat_id", s.chat), ("caption", text[:1000])))
         s.call("sendPhoto", (body + '--%s\r\nContent-Disposition: form-data; name="photo"; filename="f.jpg"\r\nContent-Type: image/jpeg\r\n\r\n' % b).encode() + open(photo, "rb").read() + ("\r\n--%s--\r\n" % b).encode(), {"Content-Type": "multipart/form-data; boundary=" + b})
+
+
+def find_chats(token):
+    """people who have written to the bot: [(chat id, name)]"""
+    s = Telegram.__new__(Telegram); s.url = "https://api.telegram.org/bot%s/" % token
+    return sorted({(str(m["chat"]["id"]), m["chat"].get("first_name") or m["chat"].get("title") or "") for u in s.call("getUpdates") if (m := u.get("message"))})
 
 
 def answer(text):
@@ -73,20 +86,20 @@ class Watch:
         if len(bad) >= 2: p = max({b[0] for b in bad}, key=lambda k: sum(b[0] == k for b in bad)); b = [x for x in bad if x[0] == p][-1]; r.update(state="suspicious", problem=p, gap_px=b[1], votes="%d/%d" % (len(bad), len(seen)), frame=b[2])
         return r
     def ask(s, r):
-        s.chat.send(TEXT[r["problem"]].format(gap=r.get("gap_px")) + ' Shall I pause? Answer "pause" or "keep going". No answer means I do nothing.', r["frame"]); end = s.clock() + s.a.answer_time
+        s.chat.send(L(TEXT[r["problem"]]).format(gap=r.get("gap_px")) + L(' Shall I pause? Answer "pause" or "keep going". No answer means I do nothing.'), r["frame"]); end = s.clock() + s.a.answer_time
         while s.clock() < end:
             for t in s.chat.updates(min(25, max(1, int(end - s.clock())))):
                 k = answer(t)
-                if k == "keep": s.muted.add(r["problem"]); s.chat.send("OK, the print goes on. I will not ask about this again during this print."); return "keep"
+                if k == "keep": s.muted.add(r["problem"]); s.chat.send(L("OK, the print goes on. I will not ask about this again during this print.")); return "keep"
                 if k == "pause":
-                    if not s.a.pause_cmd: s.chat.send("I cannot pause this printer. Please pause it at the printer now."); return "pause_by_user"
-                    try: run(s.a.pause_cmd); s.chat.send("The pause command ran. Please check that the printer has stopped. The print is not cancelled."); return "paused"
-                    except Exception as e: s.chat.send("Pausing FAILED: %s. Please pause it at the printer now." % str(e)[:200]); return "pause_failed"
-                if t: s.chat.send('Please answer "pause" or "keep going".')
+                    if not s.a.pause_cmd: s.chat.send(L("I cannot pause this printer. Please pause it at the printer now.")); return "pause_by_user"
+                    try: run(s.a.pause_cmd); s.chat.send(L("The pause command ran. Please check that the printer has stopped. The print is not cancelled.")); return "paused"
+                    except Exception as e: s.chat.send(L("Pausing FAILED: %s. Please pause it at the printer now.") % str(e)[:200]); return "pause_failed"
+                if t: s.chat.send(L('Please answer "pause" or "keep going".'))
         return "no_answer"
     def step(s):
         r = s.look()
-        if r["state"] == "cannot_see" and s.blind == 3: s.chat.send("I cannot see the print (%s). Please check it yourself." % r["reason"])
+        if r["state"] == "cannot_see" and s.blind == 3: s.chat.send(L("I cannot see the print (%s). Please check it yourself.") % r["reason"])
         if r["state"] == "suspicious" and r["problem"] not in s.muted: r["answer"] = s.ask(r)
         for f in os.listdir(s.dir):
             if os.path.join(s.dir, f) != r.get("frame"): os.remove(os.path.join(s.dir, f))
@@ -94,14 +107,19 @@ class Watch:
 
 
 if __name__ == "__main__":
+    if "--telegram-setup" in sys.argv:                          # run once: prints the chat id after you wrote to your new bot
+        if not os.environ.get("TELEGRAM_BOT_TOKEN"): sys.exit("set TELEGRAM_BOT_TOKEN first")
+        C = find_chats(os.environ["TELEGRAM_BOT_TOKEN"]); print("\n".join("TELEGRAM_CHAT_ID=%s   (%s)" % c for c in C) or "No message yet. Open your bot in Telegram, send it any message, then run this again."); sys.exit(not C)
     nums = lambda f: lambda v: tuple(f(x) for x in v.split(","))
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument("--frame-cmd", required=True); p.add_argument("--filament", type=nums(int), required=True, help="R,G,B of the loaded filament")
-    p.add_argument("--crop", type=nums(int), help="x,y,w,h of the camera picture, if the command captures a whole window"); p.add_argument("--bed-edge", type=nums(float), default=(0.55, 0.46)); p.add_argument("--judge-cmd"); p.add_argument("--pause-cmd"); p.add_argument("--telegram", action="store_true"); p.add_argument("--once", action="store_true")
+    p.add_argument("--crop", type=nums(int), help="x,y,w,h of the camera picture, if the command captures a whole window"); p.add_argument("--bed-edge", type=nums(float), default=(0.55, 0.46)); p.add_argument("--judge-cmd"); p.add_argument("--pause-cmd"); p.add_argument("--telegram", action="store_true"); p.add_argument("--once", action="store_true"); p.add_argument("--lang", choices=("en", "tr"), default="en", help="language of the messages"); p.add_argument("--test-message", action="store_true", help="send one test message and stop")
     p.add_argument("--interval", type=int, default=180); p.add_argument("--recheck", type=int, default=20); p.add_argument("--answer-time", type=int, default=3600); p.add_argument("--hours", type=float, default=24); a = p.parse_args()
+    LANG = a.lang
     if a.once: r = Watch(a).look(); print(json.dumps(r)); sys.exit({"ok": 0, "suspicious": 10, "cannot_see": 20}[r["state"]])
-    if not a.telegram: p.error("use --once, or --telegram to keep watching")
+    if not a.telegram and not a.test_message: p.error("use --once, or --telegram to keep watching")
     if not os.environ.get("TELEGRAM_BOT_TOKEN") or not os.environ.get("TELEGRAM_CHAT_ID"): p.error("set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID")
-    w = Watch(a, Telegram(os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"])); end = time.time() + a.hours * 3600; w.chat.send("Watching the print. I will write if something looks wrong.")
+    if a.test_message: Telegram(os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"]).send(L("Test message. Telegram works."), Watch(a).frame()[0]); print("sent"); sys.exit()
+    w = Watch(a, Telegram(os.environ["TELEGRAM_BOT_TOKEN"], os.environ["TELEGRAM_CHAT_ID"])); end = time.time() + a.hours * 3600; w.chat.send(L("Watching the print. I will write if something looks wrong."))
     while time.time() < end:
         try: r = w.step(); print(json.dumps({k: v for k, v in r.items() if k != "frame"}), flush=True)
         except RuntimeError as e: r = {}; print(json.dumps({"state": "error", "reason": str(e)}), flush=True)

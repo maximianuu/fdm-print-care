@@ -34,10 +34,29 @@ Sonra yardımcınıza şunları yazabilirsiniz:
 export TELEGRAM_BOT_TOKEN=... TELEGRAM_CHAT_ID=...
 python skills/fdm-print-care/scripts/watch.py \
   --frame-cmd "ffmpeg -y -i http://KAMERANIZ/stream -frames:v 1 {out}" \
-  --filament 13,32,128 --telegram
+  --filament 13,32,128 --telegram --lang tr
 ```
 
-`--filament` takılı filamentin rengidir (R,G,B). Yalnız bu işe ayrılmış bir Telegram botu kullanın. Sorun görülürse fotoğraf gelir; "duraklat" ya da "devam etsin" yazarsınız. Yazıcınız bir komutla duraklatılabiliyorsa `--pause-cmd "..."` ekleyin; bu komut yalnız "duraklat" yanıtından sonra çalışır. Botun mesajları şimdilik İngilizcedir.
+`--filament` takılı filamentin rengidir (R,G,B). Yalnız bu işe ayrılmış bir Telegram botu kullanın. Sorun görülürse fotoğraf gelir; "duraklat" ya da "devam etsin" yazarsınız. Yazıcınız bir komutla duraklatılabiliyorsa `--pause-cmd "..."` ekleyin; bu komut yalnız "duraklat" yanıtından sonra çalışır. `--lang tr` botun Türkçe yazmasını sağlar.
+
+### Telegram kurulumu, beş adım
+
+1. Telegram'da mavi tikli **@BotFather**'ı açın, `/newbot` yazın ve botunuza bir ad verin. Size bir anahtar (token) verir.
+2. Terminalde: `export TELEGRAM_BOT_TOKEN='anahtarınız'`. Bu anahtar şifre gibidir, kimseyle paylaşmayın.
+3. Yeni botunuzu açıp ona herhangi bir mesaj yazın. Siz yazmadan bot size yazamaz.
+4. `python skills/fdm-print-care/scripts/watch.py --telegram-setup` komutu `TELEGRAM_CHAT_ID=...` satırını yazar. Onu da `export` ile tanımlayın.
+5. İzleme komutunun sonuna `--test-message` ekleyip çalıştırın. Telegram'a kameradan bir kare gelmeli.
+
+### Kamera komutu
+
+`--frame-cmd`, bir kareyi `{out}` adresine kaydeden herhangi bir komuttur:
+
+- Mac'te web kamerası: `ffmpeg -y -f avfoundation -framerate 30 -i 0 -frames:v 1 {out}`
+- Linux'ta web kamerası: `ffmpeg -y -f v4l2 -i /dev/video0 -frames:v 1 {out}`
+- Ağ kamerası ya da IP kamera uygulaması kurulu eski bir telefon: `ffmpeg -y -i http://ADRES/video -frames:v 1 {out}`
+- Mac'te yazıcı programının kamera penceresi: `screencapture -x {out}` ve görüntünün yeri için `--crop x,y,genişlik,yükseklik`
+
+Kamerayı parçanın ön köşesine, biraz yukarıdan bakacak şekilde sabitleyin.
 
 ## Sınırları
 

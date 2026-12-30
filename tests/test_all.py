@@ -113,5 +113,10 @@ class Up(watch.Telegram):
     def call(s, m, *a, **k): return [{"update_id": 5, "message": {"chat": {"id": 7}, "text": "Pause"}}, {"update_id": 6, "message": {"chat": {"id": 99}, "text": "pause"}}]
 
 
+watch.LANG = "tr"; w = watcher("lift", ["devam etsin"]); w.step(); check("Turkish messages", "Duraklatayım mı?" in w.chat.sent[0] and "Tamam, baskı sürüyor" in w.chat.sent[1])
+w = watcher("fail"); [w.step() for _ in range(3)]; check("Turkish: cannot see", "göremiyorum" in w.chat.sent[0]); watch.LANG = "en"
+check("every message has a translation", all(k in watch.TR for k in watch.TEXT.values()))
+old = watch.Telegram.call; watch.Telegram.call = lambda s, m, *a, **k: [{"message": {"chat": {"id": 7, "first_name": "Ada"}}}, {"message": {"chat": {"id": 7, "first_name": "Ada"}}}, {"edited_message": {}}]
+check("setup finds the chat id", watch.find_chats("x") == [("7", "Ada")]); watch.Telegram.call = old
 u = Up(); check("messages from other chats are ignored", u.updates(0) == ["pause"] and u.last == 6)
 print("FAILED:", fails); sys.exit(bool(fails))
