@@ -30,6 +30,12 @@ def _hue(r, g, b):
     return np.arctan2(1.732 * (g - b), 2.0 * r - g - b)
 
 
+def _long_runs(part):
+    """keep only sideways runs of RUN px or more: glints and noise are short, a printed line is long"""
+    h, w = part.shape; z = np.zeros((h, 1), int); s = np.hstack([z, np.cumsum(part, 1)]); full = (s[:, RUN:] - s[:, :-RUN]) == RUN; c = np.hstack([z, np.cumsum(full, 1)]); x = np.arange(w)
+    return c[:, np.minimum(x, w - RUN) + 1] - c[:, np.maximum(x - RUN + 1, 0)] > 0
+
+
 def _bright_part(a, edge):
     """White or grey filament has no hue to follow, so follow brightness: the part is clearly brighter than the bed in front of it."""
     lum = np.asarray(Image.fromarray(a.mean(2).clip(0, 255).astype("uint8")).filter(ImageFilter.BoxBlur(2))).astype(float); h, w = lum.shape
@@ -38,8 +44,7 @@ def _bright_part(a, edge):
     bed = np.asarray(Image.fromarray(np.array(bed, np.float32)[None]).resize((w // 40, 1), Image.BOX).resize((w, 1), Image.BILINEAR))[0]
     part = lum > np.maximum(bed + 28, bed * 1.45)
     if part.any(): part &= lum > bed + 0.3 * (np.percentile(lum[part], 75) - bed)          # not the part's own reflection on the bed
-    z = np.zeros((h, 1), int); s = np.hstack([z, np.cumsum(part, 1)]); full = (s[:, RUN:] - s[:, :-RUN]) == RUN; c = np.hstack([z, np.cumsum(full, 1)])      # keep only sideways runs of RUN px or more: glints of a textured sheet are short
-    x = np.arange(w); return c[:, np.minimum(x, w - RUN) + 1] - c[:, np.maximum(x - RUN + 1, 0)] > 0
+    return _long_runs(part)
 
 
 def warp_gap(im, filament, bed_edge=(0.55, 0.46)):
@@ -49,12 +54,12 @@ def warp_gap(im, filament, bed_edge=(0.55, 0.46)):
     a = np.asarray(im.convert("RGB").filter(ImageFilter.GaussianBlur(1))).astype(float); hi = a.max(2); chroma = hi - a.min(2)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore"); diff = np.abs(np.angle(np.exp(1j * (_hue(a[..., 0], a[..., 1], a[..., 2]) - _hue(*map(float, filament))))))
-    part = _bright_part(a, bed_edge) if neutral else (chroma > 45) & (diff < 0.75); solid = part | (hi > 95); h, w = part.shape; top = int(0.33 * h); gaps, line = [], []
+    part = _bright_part(a, bed_edge) if neutral else _long_runs((chroma > 45) & (diff < 0.75)); solid = part | (hi > 95); h, w = part.shape; top = int(0.33 * h); gaps, line = [], []
     for x in range(60, w - 40, 6):
         y = np.nonzero(part[top:min(h - 30, int(bed_edge[0] * h + bed_edge[1] * x)), x])[0]; line.append(y[-1] if len(y) else np.nan)
         if not len(y): gaps.append(-1); continue
         n = b = y[-1]
-        while n >= 0 and (solid if neutral else part)[top + n, x]: n -= 1                 # the line on the bed
+        while n >= 0 and solid[top + n, x]: n -= 1                 # the line on the bed
         if b - n > 22: gaps.append(0); continue                  # thick: the wall reaches the bed
         m = n
         while m >= 0 and not solid[top + m, x]: m -= 1            # the dark gap above it
