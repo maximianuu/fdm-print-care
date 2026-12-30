@@ -1,0 +1,54 @@
+# FDM Print Care
+
+An [Agent Skill](https://agentskills.io/specification) that helps an AI assistant prepare, check and watch 3D prints without doing anything the user did not agree to.
+
+It is plain Markdown plus small Python scripts, so any assistant that can read files and run Python can use it, not only Claude.
+
+## What is different here
+
+- **Corner lift is measured, not guessed.** Two local vision models missed a clearly lifted corner. `warp_gap.py` finds the dark wedge that opens between the first layer and the part.
+- **Sliced files are read back.** `verify_gcode.py` compares the G-code with what was asked for.
+- **Any agent can do the watching.** `watch.py` works with any camera command and any AI model, asks on Telegram and does nothing without an answer.
+- **Consent rules are part of the skill.** Starting needs a yes, uncertain problems are asked about, cancelling is never automatic.
+
+## Install
+
+Copy `skills/fdm-print-care` into your assistant's skills folder. For Claude Code that is `~/.claude/skills/` or `.claude/skills/` in a project. Other assistants: point them at `SKILL.md`.
+
+```bash
+pip install -r requirements.txt
+```
+
+## Watch a print
+
+```bash
+export TELEGRAM_BOT_TOKEN=... TELEGRAM_CHAT_ID=...
+python skills/fdm-print-care/scripts/watch.py \
+  --frame-cmd "ffmpeg -y -i http://YOUR-CAMERA/stream -frames:v 1 {out}" \
+  --filament 13,32,128 --telegram
+```
+
+`--filament` is the colour of the loaded filament (R,G,B). Use a Telegram bot made only for this. Add `--pause-cmd "..."` if your printer can be paused from a command; it runs only after you answer "pause".
+
+## Limits
+
+- `watch.py` was tested with a fake camera and a fake chat. The idea behind it ran on a real print in the author's own setup, but this script has not paused a real printer yet.
+
+- Built from a few real prints on one Bambu Lab P1P with a 0.4 mm nozzle.
+- `warp_gap.py` needs coloured filament. White, grey and black cannot be measured. It was tuned on one real lifted corner; lift below roughly 2 mm, or behind the tool head, can be missed. On a real print it also missed a small gap that opened in the middle of an edge while the corner stayed down.
+- `pause_button.py` knows the current Bambu Studio layout at 100 % window scale. It returns nothing when unsure.
+- Not affiliated with Bambu Lab. Do not leave a printer unattended because of this skill.
+
+## Tests
+
+```bash
+python tests/test_all.py
+```
+
+## Türkçe
+
+Yapay zekâ yardımcısının 3D baskıyı hazırlamasını, dilimlenen dosyayı denetlemesini ve süren baskıyı izlemesini sağlayan bir skill. `watch.py` kameradan bakar, köşe kalkmasını ölçer, şüphede Telegram'dan fotoğrafla sorar. Baskıyı onaysız başlatmaz, yanıt gelmeden duraklatmaz, hiçbir zaman iptal etmez. Kurulum için `skills/fdm-print-care` klasörünü yardımcının skills klasörüne kopyala.
+
+## License
+
+MIT
