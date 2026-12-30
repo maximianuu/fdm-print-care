@@ -1,5 +1,7 @@
 # FDM Print Care
 
+**English** · [Türkçe](README.tr.md)
+
 An [Agent Skill](https://agentskills.io/specification) that helps an AI assistant prepare, check and watch 3D prints without doing anything the user did not agree to.
 
 It is plain Markdown plus small Python scripts, so any assistant that can read files and run Python can use it, not only Claude.
@@ -44,10 +46,6 @@ python skills/fdm-print-care/scripts/watch.py \
 ```bash
 python tests/test_all.py
 ```
-
-## Türkçe
-
-Yapay zekâ yardımcısının 3D baskıyı hazırlamasını, dilimlenen dosyayı denetlemesini ve süren baskıyı izlemesini sağlayan bir skill. `watch.py` kameradan bakar, köşe kalkmasını ölçer, şüphede Telegram'dan fotoğrafla sorar. Baskıyı onaysız başlatmaz, yanıt gelmeden duraklatmaz, hiçbir zaman iptal etmez. Kurulum için `skills/fdm-print-care` klasörünü yardımcının skills klasörüne kopyala.
 
 ## License
 
