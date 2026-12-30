@@ -4,12 +4,16 @@ description: Prepare, check and watch FDM 3D prints safely. Use when the user wa
 license: MIT
 compatibility: Python 3.9+ with numpy, pillow, trimesh, shapely, manifold3d, scipy and networkx. Slicing notes were tested with Bambu Studio on macOS and a Bambu Lab P1P; measuring, tabs and image checks do not depend on the printer.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
 ---
 
 # FDM print care
 
 Let scripts do the arithmetic and let the user make the decisions. Do not invent temperatures, times or weights: take them from `references/materials.md` and from the sliced file.
+
+## 0. The short way, no camera needed
+
+`python scripts/check.py FILE` answers "is this ready to print?" in plain words, for a model (`part.stl --material tpu`) or a sliced file (`plate.gcode.3mf`). Add `--lang tr` for Turkish. Exit code 0: nothing found, 1: show the user the lines that start with `!!`. Start new users here; the camera and Telegram can come later. It does not replace the comparison in step 2: it knows usual temperatures, not what the user asked for.
 
 ## 1. Before slicing
 
@@ -47,7 +51,7 @@ Rules behind it:
 
 - Look every 3 minutes during the first 10 layers, then about every 12 minutes. Most failures start on the first layers.
 - Read numbers (layer, percent, temperatures) from the printer software, not from a vision model's impression of a whole window.
-- Corner lift: `python scripts/warp_gap.py frame.jpg --filament 13,32,128`. In our test, two local vision models called a clearly lifted corner "fine", and a more pointed question made them accuse a healthy part. Measure it instead. The script can still miss lift: see the limits in the README.
+- Corner lift: `python scripts/warp_gap.py frame.jpg --filament 13,32,128`. In our test, two local vision models called a clearly lifted corner "fine", and a more pointed question made them accuse a healthy part. Measure it instead. Coloured, white and light grey filament work; `null` means it cannot measure (black, dark grey, too little light), so tell the user and do not report "fine". The script can still miss lift: see the limits in the README.
 - Spaghetti: a vision model can judge it. In our small test (6 generated spaghetti frames, 24 healthy ones, 16 of them real) two local models found all six with no false alarm. Ask for one JSON verdict and take three frames about 20 seconds apart. The tool head often hides the part, so require two of three.
 - Detached part: the same models found only 1 of 3. If the part cannot be seen in three frames after the first layers, ask the user.
 - The camera view may close by itself after a while. "No picture" is not "all is well": tell the user you cannot see.

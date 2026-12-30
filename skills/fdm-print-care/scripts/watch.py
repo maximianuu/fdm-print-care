@@ -20,6 +20,7 @@ TR = {"A corner looks lifted ({gap} px gap).": "Köşe kalkmış görünüyor ({
       ' Shall I pause? Answer "pause" or "keep going". No answer means I do nothing.': ' Duraklatayım mı? "duraklat" ya da "devam etsin" yazın. Yanıt gelmezse bir şey yapmam.', "OK, the print goes on. I will not ask about this again during this print.": "Tamam, baskı sürüyor. Bu baskıda aynı şeyi yeniden sormam.",
       "I cannot pause this printer. Please pause it at the printer now.": "Bu yazıcıyı ben duraklatamıyorum. Lütfen şimdi yazıcıdan duraklatın.", "The pause command ran. Please check that the printer has stopped. The print is not cancelled.": "Duraklatma komutu çalıştı. Yazıcının durduğunu kontrol edin. Baskı iptal edilmedi.",
       "Pausing FAILED: %s. Please pause it at the printer now.": "Duraklatma BAŞARISIZ: %s. Lütfen şimdi yazıcıdan duraklatın.", 'Please answer "pause" or "keep going".': 'Lütfen "duraklat" ya da "devam etsin" yazın.', "I cannot see the print (%s). Please check it yourself.": "Baskıyı göremiyorum (%s). Lütfen kendiniz bakın.",
+      "I cannot measure lifted corners in this print (dark filament or too little light). Please look at the corners yourself.": "Bu baskıda köşe kalkmasını ölçemiyorum (koyu filament ya da az ışık). Köşelere lütfen kendiniz de bakın.",
       "Watching the print. I will write if something looks wrong.": "Baskıyı izliyorum. Sorun görürsem yazarım.", "Test message. Telegram works.": "Deneme mesajı. Telegram çalışıyor."}
 LANG = "en"
 def L(s): return TR[s] if LANG == "tr" else s
@@ -82,7 +83,7 @@ class Watch:
             while seen[0][0] and len(seen) < 3: s.sleep(s.a.recheck); f, im = s.frame(); seen.append((*s.judge(f, im), f))
         except Exception as e: s.blind += 1; return {"state": "cannot_see", "reason": str(e)[:200]}
         s.blind = 0; bad = [x for x in seen if x[0]]
-        r = {"state": "ok", "corner_check": "not possible with this filament colour" if seen[0][1] is None else "done", "frame": seen[-1][2]}
+        r = {"state": "ok", "corner_check": "not possible: filament too dark or too little light" if seen[0][1] is None else "done", "frame": seen[-1][2]}
         if len(bad) >= 2: p = max({b[0] for b in bad}, key=lambda k: sum(b[0] == k for b in bad)); b = [x for x in bad if x[0] == p][-1]; r.update(state="suspicious", problem=p, gap_px=b[1], votes="%d/%d" % (len(bad), len(seen)), frame=b[2])
         return r
     def ask(s, r):
@@ -100,6 +101,7 @@ class Watch:
     def step(s):
         r = s.look()
         if r["state"] == "cannot_see" and s.blind == 3: s.chat.send(L("I cannot see the print (%s). Please check it yourself.") % r["reason"])
+        if r.get("corner_check", "").startswith("not possible") and "no_corner" not in s.muted: s.muted.add("no_corner"); s.chat.send(L("I cannot measure lifted corners in this print (dark filament or too little light). Please look at the corners yourself."))
         if r["state"] == "suspicious" and r["problem"] not in s.muted: r["answer"] = s.ask(r)
         for f in os.listdir(s.dir):
             if os.path.join(s.dir, f) != r.get("frame"): os.remove(os.path.join(s.dir, f))

@@ -9,6 +9,7 @@ from pause_button import find_pause
 from strip_geometry import strip
 from verify_gcode import verify
 from warp_gap import warp_gap
+import check as chk
 T = tempfile.mkdtemp(); p = lambda n: os.path.join(T, n); fails = 0
 
 
@@ -43,6 +44,12 @@ r = verify(pack(G), W, printer="P1P"); check("good file passes, time and grams r
 for name, g in (("nozzle", G.replace("temperature = 235", "temperature = 220")), ("start code", G.replace("M109 S235", "M109 S220")), ("walls", G.replace("loops = 3", "loops = 2")), ("missing key", G.replace("; wall_loops = 3\n", "")), ("off the bed", G.replace("X200", "X260")), ("printer", G.replace("P1P", "A1")), ("no toolpath", G.replace(" E", " F"))):
     check("caught: " + name, not verify(pack(g), W, printer="P1P")["ok"])
 check("caught: md5", not verify(pack(G, md5="0" * 32), W)["ok"])
+words = lambda f, **k: chk.report(*f(**k)); S_ = lambda g, m="tpu": chk.check_sliced(pack(g), m, (256, 256, 256))
+g, b = S_(G); check("check: sliced file is ready", not b and "1 h 00 min" in chk.report(g, b) and "Nozzle 235, bed 55" in chk.report(g, b))
+check("check: hot purge is not the print temperature", not S_(G.replace("M109 S235", "M109 S235\nM104 S270\nM104 S235"))[1]); check("check: cold bed for TPU", "Bed 40" in chk.report(*S_(G.replace("M190 S55", "M190 S40")))); check("check: wrong material", len(S_(G, "pla")[1]) == 0 and "Bed 55" in chk.report(*S_(G, "petg")))
+check("check: no heating", len(S_(G.replace("M109 S235\n", "").replace("M190 S55\n", ""))[1]) == 2); check("check: off the bed", bool(S_(G.replace("X200", "X260"))[1]))
+B = (256, 256, 256); check("check: long flat TPU part", "corner tabs" in chk.report(*chk.check_model(p("plate.stl"), "tpu", B))); check("check: huge part", "Does not fit" in chk.report(*chk.check_model(p("huge.stl"), "pla", B)))
+check("check: Turkish", "sığmıyor" in chk.report(*chk.check_model(p("huge.stl"), "pla", B), "tr") and "sa 00 dk" in chk.report(g, b, "tr"))
 strip(pack(G), p("b.gcode.3mf"), "C11"); z = zipfile.ZipFile(p("b.gcode.3mf")); check("geometry removed, G-code unchanged", "3D/Objects/o.model" not in z.namelist() and z.read("Metadata/plate_1.gcode").decode() == G and b"C11" in z.read("Metadata/slice_info.config"))
 
 
@@ -57,6 +64,13 @@ def frame(lift, colour=(30, 70, 190), left=False):
 for c, name in (((30, 70, 190), "blue"), ((235, 110, 25), "orange"), ((25, 160, 70), "green")):
     check("healthy %s part: 0" % name, warp_gap(frame(0, c), c) == 0)
     for left in (0, 1): check("lifted %s corner (%s)" % (name, "left" if left else "right"), abs(warp_gap(frame(30, c, left), c) - 30) <= 4)
+for c, name in (((235, 235, 235), "white"), ((150, 150, 150), "grey")):
+    check("healthy %s part: 0" % name, warp_gap(frame(0, c), c) == 0)
+    for left in (0, 1): check("lifted %s corner (%s)" % (name, "left" if left else "right"), abs(warp_gap(frame(30, c, left), c) - 30) <= 5)
+g = np.asarray(frame(0, (235, 235, 235))).copy(); rnd = np.random.default_rng(3)
+for _ in range(400): y, x = rnd.integers(560, 760), rnd.integers(300, 1300); g[y:y + 4, x:x + 7] = 230
+check("glints on the bed are not a gap", warp_gap(Image.fromarray(g), (235, 235, 235)) == 0); check("large lift", warp_gap(frame(110), (30, 70, 190)) > 90 and warp_gap(frame(110, (235, 235, 235)), (235, 235, 235)) > 90)
+check("white filament, nothing visible: cannot measure", warp_gap(Image.new("RGB", (1678, 915), (55, 53, 48)), (235, 235, 235)) is None)
 check("half-size frame", warp_gap(frame(30).resize((839, 457)), (30, 70, 190)) > 15); check("empty bed: 0", warp_gap(Image.new("RGB", (1678, 915), (55, 53, 48)), (30, 70, 190)) == 0); check("black filament: cannot measure", warp_gap(frame(30), (20, 20, 20)) is None)
 
 
@@ -92,6 +106,7 @@ def watcher(queue, *answers, **k):
 
 
 w = watcher("good"); check("healthy print: silent", w.step()["state"] == "ok" and not w.chat.sent)
+w = watcher("good", filament=(20, 20, 20)); w.step(); w.step(); check("black filament: says once that it cannot measure", len(w.chat.sent) == 1 and "cannot measure" in w.chat.sent[0])
 w = watcher("lift good good"); check("one bad frame: silent", w.step()["state"] == "ok" and not w.chat.sent)
 w = watcher("lift"); r = w.step(); check("lifted corner: asks with a picture, no answer = nothing done", r["answer"] == "no_answer" and len(w.chat.sent) == 1 and w.chat.sent[0].startswith("photo: ") and "Shall I pause?" in w.chat.sent[0])
 w = watcher("lift", ["keep going"]); a = w.step()["answer"]; n = len(w.chat.sent); w.step(); check("'keep going' mutes this problem", a == "keep" and len(w.chat.sent) == n)
